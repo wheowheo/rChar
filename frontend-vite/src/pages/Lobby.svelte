@@ -7,6 +7,7 @@
   const auth = getAuth();
   let rooms = $state<any[]>([]);
   let matching = $state(false);
+  let voiceMatching = $state(false);
   let error = $state('');
   let inviteLink = $state('');
 
@@ -28,6 +29,15 @@
     finally { matching = false; }
   }
 
+  async function startVoiceMatch() {
+    voiceMatching = true;
+    try {
+      const res = await api.matchVoice();
+      if (res.status === 'matched') push(`/room/${res.roomId}?mode=voice`);
+    } catch (err: any) { error = err.message; }
+    finally { voiceMatching = false; }
+  }
+
   async function createMultiRoom() {
     try {
       const room = await api.createRoom({ type: 'MULTI', maxMembers: 4 });
@@ -47,7 +57,10 @@
   <h2>로비</h2>
   <div class="actions">
     <button class="btn primary" onclick={startRandomMatch} disabled={matching}>
-      {matching ? '매칭 중...' : '1:1 랜덤 매칭'}
+      {matching ? '매칭 중...' : '1:1 화상 매칭'}
+    </button>
+    <button class="btn voice" onclick={startVoiceMatch} disabled={voiceMatching}>
+      {voiceMatching ? '매칭 중...' : '1:1 보이스 매칭'}
     </button>
     <button class="btn secondary" onclick={createMultiRoom}>방 만들기 (최대 4명)</button>
     <button class="btn secondary" onclick={createInvite}>초대 링크 생성</button>
@@ -83,6 +96,8 @@
   .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
   .btn { padding: 0.6rem 1.2rem; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; }
   .btn.primary { background: #7c3aed; color: white; }
+  .btn.voice { background: #059669; color: white; }
+  .btn.voice:hover { background: #047857; }
   .btn.secondary { background: #1a1a2e; color: #e0e0e0; border: 1px solid #444; }
   .btn:disabled { opacity: 0.6; }
   .invite-box { background: #1a1a2e; border: 1px solid #444; border-radius: 6px; padding: 1rem; margin-top: 1rem; }

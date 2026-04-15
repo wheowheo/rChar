@@ -53,6 +53,14 @@ export class RoomController {
     );
   }
 
+  @Post('match/voice')
+  matchVoice(@Request() req: any) {
+    return this.roomService.joinVoiceMatch(
+      req.user.userId,
+      req.user.nickname,
+    );
+  }
+
   @Delete('match/cancel')
   cancelMatch(@Request() req: any) {
     return this.roomService.cancelRandomMatch(req.user.userId);

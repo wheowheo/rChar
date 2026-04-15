@@ -7,6 +7,7 @@
   const auth = getAuth();
   let rooms = $state<any[]>([]);
   let matching = $state(false);
+  let voiceMatching = $state(false);
   let error = $state('');
   let inviteLink = $state('');
 
@@ -31,6 +32,21 @@
       error = err.message;
     } finally {
       matching = false;
+    }
+  }
+
+  async function startVoiceMatch() {
+    voiceMatching = true;
+    error = '';
+    try {
+      const res = await api.matchVoice();
+      if (res.status === 'matched') {
+        goto(`/room/${res.roomId}?mode=voice`);
+      }
+    } catch (err: any) {
+      error = err.message;
+    } finally {
+      voiceMatching = false;
     }
   }
 
@@ -62,7 +78,10 @@
 
   <div class="actions">
     <button class="btn primary" onclick={startRandomMatch} disabled={matching}>
-      {matching ? '매칭 중...' : '1:1 랜덤 매칭'}
+      {matching ? '매칭 중...' : '1:1 화상 매칭'}
+    </button>
+    <button class="btn voice" onclick={startVoiceMatch} disabled={voiceMatching}>
+      {voiceMatching ? '매칭 중...' : '1:1 보이스 매칭'}
     </button>
     <button class="btn secondary" onclick={createMultiRoom}>
       방 만들기 (최대 4명)
@@ -114,6 +133,8 @@
   .btn { padding: 0.6rem 1.2rem; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; font-size: 0.95rem; }
   .btn.primary { background: #7c3aed; color: white; }
   .btn.primary:hover { background: #6d28d9; }
+  .btn.voice { background: #059669; color: white; }
+  .btn.voice:hover { background: #047857; }
   .btn.secondary { background: #1a1a2e; color: #e0e0e0; border: 1px solid #444; }
   .btn.secondary:hover { background: #2a2a3e; }
   .btn:disabled { opacity: 0.6; cursor: not-allowed; }

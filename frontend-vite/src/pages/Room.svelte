@@ -5,17 +5,23 @@
   import { api } from '../lib/api/client';
   import { createPeerConnection, getLocalStream } from '../lib/webrtc/peer';
   import { io, type Socket } from 'socket.io-client';
+  import AudioVisualizer from '../lib/components/AudioVisualizer.svelte';
 
   let { params } = $props<{ params: { id: string } }>();
 
   const auth = getAuth();
+  const isVoiceMode = new URLSearchParams(window.location.hash.split('?')[1] || '').get('mode') === 'voice';
+
+  type VisualizerMode = 'waveform' | 'bars' | 'circular';
+
   let localStream = $state<MediaStream | null>(null);
   let remoteStreams = $state<Map<string, MediaStream>>(new Map());
   let peerConnections = new Map<string, RTCPeerConnection>();
   let messages = $state<any[]>([]);
   let messageInput = $state('');
   let audioEnabled = $state(true);
-  let videoEnabled = $state(true);
+  let videoEnabled = $state(!isVoiceMode);
+  let visualizerMode = $state<VisualizerMode>('bars');
   let signalingSocket: Socket | null = null;
   let chatSocket: Socket | null = null;
 
@@ -32,7 +38,7 @@
     const token = localStorage.getItem('accessToken')!;
     const roomId = params.id;
 
-    try { localStream = await getLocalStream(); }
+    try { localStream = await getLocalStream(!isVoiceMode, true); }
     catch { localStream = await getLocalStream(false, true); }
 
     try { await api.joinRoom(roomId); } catch {}
@@ -127,23 +133,43 @@
 
 <div class="room">
   <div class="video-area">
-    <div class="video-grid">
-      <div class="video-tile local">
-        {#if localStream}
-          <video autoplay muted playsinline use:setStream={localStream}></video>
-        {/if}
-        <span class="label">{auth.user?.nickname} (나)</span>
+    {#if isVoiceMode}
+      <div class="vis-selector">
+        <button class:active={visualizerMode === 'bars'} onclick={() => visualizerMode = 'bars'}>Bars</button>
+        <button class:active={visualizerMode === 'waveform'} onclick={() => visualizerMode = 'waveform'}>Wave</button>
+        <button class:active={visualizerMode === 'circular'} onclick={() => visualizerMode = 'circular'}>Circular</button>
       </div>
-      {#each [...remoteStreams.entries()] as [peerId, stream]}
-        <div class="video-tile">
-          <video autoplay playsinline use:setStream={stream}></video>
-          <span class="label">Peer</span>
+      <div class="visualizer-grid">
+        <div class="vis-tile">
+          <AudioVisualizer stream={localStream} mode={visualizerMode} width={400} height={200} color="#7c3aed" label="{auth.user?.nickname} (나)" />
         </div>
-      {/each}
-    </div>
+        {#each [...remoteStreams.entries()] as [peerId, stream]}
+          <div class="vis-tile">
+            <AudioVisualizer {stream} mode={visualizerMode} width={400} height={200} color="#059669" label="Peer" />
+          </div>
+        {/each}
+      </div>
+    {:else}
+      <div class="video-grid">
+        <div class="video-tile local">
+          {#if localStream}
+            <video autoplay muted playsinline use:setStream={localStream}></video>
+          {/if}
+          <span class="label">{auth.user?.nickname} (나)</span>
+        </div>
+        {#each [...remoteStreams.entries()] as [peerId, stream]}
+          <div class="video-tile">
+            <video autoplay playsinline use:setStream={stream}></video>
+            <span class="label">Peer</span>
+          </div>
+        {/each}
+      </div>
+    {/if}
     <div class="controls">
       <button class:off={!audioEnabled} onclick={toggleAudio}>{audioEnabled ? 'Mic ON' : 'Mic OFF'}</button>
-      <button class:off={!videoEnabled} onclick={toggleVideo}>{videoEnabled ? 'Cam ON' : 'Cam OFF'}</button>
+      {#if !isVoiceMode}
+        <button class:off={!videoEnabled} onclick={toggleVideo}>{videoEnabled ? 'Cam ON' : 'Cam OFF'}</button>
+      {/if}
       <button class="leave" onclick={leaveRoom}>나가기</button>
     </div>
   </div>
@@ -166,6 +192,12 @@
   .room { display: grid; grid-template-columns: 1fr 300px; gap: 1rem; height: calc(100vh - 120px); }
   .video-area { display: flex; flex-direction: column; }
   .video-grid { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.5rem; }
+
+  .vis-selector { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+  .vis-selector button { padding: 0.4rem 0.8rem; border-radius: 6px; border: 1px solid #444; background: #1a1a2e; color: #aaa; cursor: pointer; }
+  .vis-selector button.active { background: #7c3aed; color: white; border-color: #7c3aed; }
+  .visualizer-grid { flex: 1; display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; align-items: center; }
+  .vis-tile { flex: 1; min-width: 300px; display: flex; justify-content: center; }
   .video-tile { position: relative; background: #1a1a2e; border-radius: 8px; overflow: hidden; aspect-ratio: 16/9; }
   .video-tile video { width: 100%; height: 100%; object-fit: cover; }
   .video-tile.local video { transform: scaleX(-1); }

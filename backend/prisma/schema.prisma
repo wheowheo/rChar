@@ -15,6 +15,7 @@ enum Role {
 
 enum RoomType {
   RANDOM_1V1
+  VOICE_1V1
   MULTI
 }
 

@@ -48,6 +48,9 @@ export const api = {
   matchRandom: () =>
     request<any>('/rooms/match/random', { method: 'POST' }),
 
+  matchVoice: () =>
+    request<any>('/rooms/match/voice', { method: 'POST' }),
+
   cancelMatch: () =>
     request<any>('/rooms/match/cancel', { method: 'DELETE' }),
 

@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE `rooms` MODIFY `type` ENUM('RANDOM_1V1', 'VOICE_1V1', 'MULTI') NOT NULL;

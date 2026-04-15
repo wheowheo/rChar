@@ -10,6 +10,7 @@ import { CreateRoomDto } from './dto/create-room.dto';
 @Injectable()
 export class RoomService {
   private readonly MATCH_QUEUE_KEY = 'match:queue:1v1';
+  private readonly VOICE_MATCH_QUEUE_KEY = 'match:queue:voice';
 
   constructor(
     private readonly prisma: PrismaService,
@@ -162,13 +163,51 @@ export class RoomService {
     return { status: 'waiting' };
   }
 
+  async joinVoiceMatch(sessionId: string, nickname: string): Promise<{
+    status: 'matched' | 'waiting';
+    roomId?: string;
+  }> {
+    const score = Date.now();
+    const memberData = JSON.stringify({ sessionId, nickname });
+
+    const queueLength = await this.redis.zcard(this.VOICE_MATCH_QUEUE_KEY);
+
+    if (queueLength > 0) {
+      const waiting = await this.redis.zpopmin(this.VOICE_MATCH_QUEUE_KEY, 1);
+
+      if (waiting && waiting.length >= 2) {
+        const partnerData = JSON.parse(waiting[0]);
+
+        if (partnerData.sessionId === sessionId) {
+          await this.redis.zadd(this.VOICE_MATCH_QUEUE_KEY, score, memberData);
+          return { status: 'waiting' };
+        }
+
+        const room = await this.createRoom({
+          type: 'VOICE_1V1' as any,
+        });
+
+        await this.joinRoom(room.id, partnerData.sessionId, partnerData.nickname);
+        await this.joinRoom(room.id, sessionId, nickname);
+
+        return { status: 'matched', roomId: room.id };
+      }
+    }
+
+    await this.redis.zadd(this.VOICE_MATCH_QUEUE_KEY, score, memberData);
+    return { status: 'waiting' };
+  }
+
   async cancelRandomMatch(sessionId: string) {
-    const members = await this.redis.zrange(this.MATCH_QUEUE_KEY, 0, -1);
-    for (const member of members) {
-      const data = JSON.parse(member);
-      if (data.sessionId === sessionId) {
-        await this.redis.zrem(this.MATCH_QUEUE_KEY, member);
-        return { cancelled: true };
+    const keys = [this.MATCH_QUEUE_KEY, this.VOICE_MATCH_QUEUE_KEY];
+    for (const key of keys) {
+      const members = await this.redis.zrange(key, 0, -1);
+      for (const member of members) {
+        const data = JSON.parse(member);
+        if (data.sessionId === sessionId) {
+          await this.redis.zrem(key, member);
+          return { cancelled: true };
+        }
       }
     }
     return { cancelled: false };
