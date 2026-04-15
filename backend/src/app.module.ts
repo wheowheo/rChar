@@ -10,6 +10,7 @@ import { UserModule } from './user/user.module';
 import { RoomModule } from './room/room.module';
 import { InviteModule } from './invite/invite.module';
 import { SignalingModule } from './signaling/signaling.module';
+import { ChatModule } from './chat/chat.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { SignalingModule } from './signaling/signaling.module';
     RoomModule,
     InviteModule,
     SignalingModule,
+    ChatModule,
   ],
   controllers: [AppController],
   providers: [AppService],
