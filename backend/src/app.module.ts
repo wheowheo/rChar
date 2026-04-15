@@ -7,6 +7,8 @@ import { PrismaModule } from './prisma/prisma.module';
 import { RedisModule } from './redis/redis.module';
 import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
+import { RoomModule } from './room/room.module';
+import { InviteModule } from './invite/invite.module';
 
 @Module({
   imports: [
@@ -25,6 +27,8 @@ import { UserModule } from './user/user.module';
     RedisModule,
     AuthModule,
     UserModule,
+    RoomModule,
+    InviteModule,
   ],
   controllers: [AppController],
   providers: [AppService],
