@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module';
 import { UserModule } from './user/user.module';
 import { RoomModule } from './room/room.module';
 import { InviteModule } from './invite/invite.module';
+import { SignalingModule } from './signaling/signaling.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { InviteModule } from './invite/invite.module';
     UserModule,
     RoomModule,
     InviteModule,
+    SignalingModule,
   ],
   controllers: [AppController],
   providers: [AppService],
