@@ -50,7 +50,7 @@ model Session {
   userId    String?
   nickname  String
   isGuest   Boolean  @default(false)
-  token     String   @unique
+  token     String   @unique @db.VarChar(512)
   createdAt DateTime @default(now())
   expiresAt DateTime
   user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
