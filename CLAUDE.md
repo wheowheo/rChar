@@ -3,6 +3,7 @@
 ## 지침
 - 구현 중 결정이 필요한 사항은 반드시 사용자에게 질의하고, 임의로 선택하여 처리하지 말 것
 - 버전은 최신버전으로 하되 latest 태그 사용 금지
+- 패키지 매니저는 pnpm 사용 (npm, yarn 금지)
 
 ## 기술 스택
 - frontend: Svelte 5 Rune (SvelteKit / Svelte5+Vite 두 프로젝트 병렬 진행)
