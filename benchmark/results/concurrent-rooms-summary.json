@@ -1,0 +1,179 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+                "room join success": {
+                    "name": "room join success",
+                    "path": "::room join success",
+                    "id": "44bd53ca3c4bc1108ea02776a500017a",
+                    "passes": 4543,
+                    "fails": 0
+                },
+                "chat messages 200": {
+                    "id": "dd9131bdf8dcf8d7d445b183c3ce007a",
+                    "passes": 4543,
+                    "fails": 0,
+                    "name": "chat messages 200",
+                    "path": "::chat messages 200"
+                },
+                "match request ok": {
+                    "fails": 0,
+                    "name": "match request ok",
+                    "path": "::match request ok",
+                    "id": "32e5207933ba219af45ef5d4e39618ca",
+                    "passes": 4543
+                },
+                "invite create ok": {
+                    "fails": 0,
+                    "name": "invite create ok",
+                    "path": "::invite create ok",
+                    "id": "93cce414aa70625b92c90e66749eb5f3",
+                    "passes": 4543
+                }
+            }
+    },
+    "metrics": {
+        "http_req_duration{expected_response:true}": {
+            "max": 3943.191,
+            "p(90)": 1169.3412000000005,
+            "p(95)": 2593.112899999999,
+            "avg": 300.6504916354846,
+            "min": 0.637,
+            "med": 7.88
+        },
+        "errors": {
+            "passes": 0,
+            "fails": 0,
+            "thresholds": {
+                "rate<0.2": false
+            },
+            "value": 0
+        },
+        "data_sent": {
+            "count": 12155942,
+            "rate": 121288.5523404856
+        },
+        "data_received": {
+            "count": 15150411,
+            "rate": 151166.51737507212
+        },
+        "http_req_connecting": {
+            "avg": 0.0018843275368699089,
+            "min": 0,
+            "med": 0,
+            "max": 1.075,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "iteration_duration": {
+            "avg": 2105.3044344714976,
+            "min": 384.374625,
+            "med": 1996.821417,
+            "max": 4318.106333,
+            "p(90)": 3902.7360586,
+            "p(95)": 4126.1061334000005
+        },
+        "iterations": {
+            "count": 4543,
+            "rate": 45.32876952545727
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "vus": {
+            "min": 1,
+            "max": 199,
+            "value": 5
+        },
+        "http_req_blocked": {
+            "p(90)": 0.006,
+            "p(95)": 0.007,
+            "avg": 0.006932166703352185,
+            "min": 0,
+            "med": 0.004,
+            "max": 1.137
+        },
+        "room_join_duration": {
+            "avg": 16.49724851419767,
+            "min": 4,
+            "med": 16,
+            "max": 82,
+            "p(90)": 22,
+            "p(95)": 25
+        },
+        "http_req_waiting": {
+            "max": 3943.114,
+            "p(90)": 1169.2519000000007,
+            "p(95)": 2593.018349999999,
+            "avg": 300.565118313891,
+            "min": 0.623,
+            "med": 7.7915
+        },
+        "http_req_receiving": {
+            "med": 0.061,
+            "max": 4.565,
+            "p(90)": 0.107,
+            "p(95)": 0.136,
+            "avg": 0.06848158338836355,
+            "min": 0.007
+        },
+        "room_create_duration": {
+            "avg": 6.829407880255338,
+            "min": 1,
+            "med": 6,
+            "max": 34,
+            "p(90)": 10,
+            "p(95)": 12
+        },
+        "vus_max": {
+            "value": 200,
+            "min": 200,
+            "max": 200
+        },
+        "http_reqs": {
+            "count": 27258,
+            "rate": 271.9726171527436
+        },
+        "checks": {
+            "passes": 18172,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_sending": {
+            "p(95)": 0.031,
+            "avg": 0.016891738205296283,
+            "min": 0.002,
+            "med": 0.014,
+            "max": 0.932,
+            "p(90)": 0.025
+        },
+        "http_req_failed": {
+            "fails": 27258,
+            "passes": 0,
+            "value": 0
+        },
+        "active_rooms_created": {
+            "count": 4543,
+            "rate": 45.32876952545727
+        },
+        "http_req_duration": {
+            "med": 7.88,
+            "max": 3943.191,
+            "p(90)": 1169.3412000000005,
+            "p(95)": 2593.112899999999,
+            "avg": 300.6504916354846,
+            "min": 0.637,
+            "thresholds": {
+                "p(95)<1000": true
+            }
+        }
+    }
+}
