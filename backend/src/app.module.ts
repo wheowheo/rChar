@@ -11,6 +11,7 @@ import { RoomModule } from './room/room.module';
 import { InviteModule } from './invite/invite.module';
 import { SignalingModule } from './signaling/signaling.module';
 import { ChatModule } from './chat/chat.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { ChatModule } from './chat/chat.module';
     InviteModule,
     SignalingModule,
     ChatModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],
