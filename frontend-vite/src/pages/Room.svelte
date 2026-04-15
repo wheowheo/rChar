@@ -1,0 +1,185 @@
+<script lang="ts">
+  import { onMount, onDestroy } from 'svelte';
+  import { push } from 'svelte-spa-router';
+  import { getAuth } from '../lib/stores/auth.svelte';
+  import { api } from '../lib/api/client';
+  import { createPeerConnection, getLocalStream } from '../lib/webrtc/peer';
+  import { io, type Socket } from 'socket.io-client';
+
+  let { params } = $props<{ params: { id: string } }>();
+
+  const auth = getAuth();
+  let localStream = $state<MediaStream | null>(null);
+  let remoteStreams = $state<Map<string, MediaStream>>(new Map());
+  let peerConnections = new Map<string, RTCPeerConnection>();
+  let messages = $state<any[]>([]);
+  let messageInput = $state('');
+  let audioEnabled = $state(true);
+  let videoEnabled = $state(true);
+  let signalingSocket: Socket | null = null;
+  let chatSocket: Socket | null = null;
+
+  function setStream(node: HTMLVideoElement, stream: MediaStream) {
+    node.srcObject = stream;
+    return {
+      update(newStream: MediaStream) { node.srcObject = newStream; },
+      destroy() { node.srcObject = null; },
+    };
+  }
+
+  onMount(async () => {
+    if (!auth.isLoggedIn) { push('/login'); return; }
+    const token = localStorage.getItem('accessToken')!;
+    const roomId = params.id;
+
+    try { localStream = await getLocalStream(); }
+    catch { localStream = await getLocalStream(false, true); }
+
+    try { await api.joinRoom(roomId); } catch {}
+
+    signalingSocket = io('http://localhost:3000/signaling', { auth: { token } });
+
+    signalingSocket.on('connect', () => {
+      signalingSocket!.emit('join-room', { roomId }, async (res: any) => {
+        for (const peerId of res.peers) await createOffer(peerId);
+      });
+    });
+
+    signalingSocket.on('offer', async (data: any) => {
+      const pc = setupPeerConnection(data.peerId);
+      await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      signalingSocket!.emit('answer', { targetPeerId: data.peerId, sdp: answer });
+    });
+
+    signalingSocket.on('answer', async (data: any) => {
+      const pc = peerConnections.get(data.peerId);
+      if (pc) await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+    });
+
+    signalingSocket.on('ice-candidate', async (data: any) => {
+      const pc = peerConnections.get(data.peerId);
+      if (pc && data.candidate) await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
+    });
+
+    signalingSocket.on('peer-left', (data: any) => {
+      peerConnections.get(data.peerId)?.close();
+      peerConnections.delete(data.peerId);
+      remoteStreams.delete(data.peerId);
+      remoteStreams = new Map(remoteStreams);
+    });
+
+    chatSocket = io('http://localhost:3000/chat', { auth: { token } });
+    chatSocket.on('connect', () => {
+      chatSocket!.emit('join-chat', { roomId }, (res: any) => {
+        if (res.messages) messages = res.messages;
+      });
+    });
+    chatSocket.on('new-message', (msg: any) => { messages = [...messages, msg]; });
+  });
+
+  onDestroy(() => {
+    localStream?.getTracks().forEach(t => t.stop());
+    peerConnections.forEach(pc => pc.close());
+    signalingSocket?.disconnect();
+    chatSocket?.disconnect();
+  });
+
+  function setupPeerConnection(peerId: string) {
+    const pc = createPeerConnection(
+      (stream) => { remoteStreams.set(peerId, stream); remoteStreams = new Map(remoteStreams); },
+      (candidate) => { signalingSocket!.emit('ice-candidate', { targetPeerId: peerId, candidate }); },
+    );
+    if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream!));
+    peerConnections.set(peerId, pc);
+    return pc;
+  }
+
+  async function createOffer(peerId: string) {
+    const pc = setupPeerConnection(peerId);
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    signalingSocket!.emit('offer', { targetPeerId: peerId, sdp: offer });
+  }
+
+  function toggleAudio() {
+    localStream?.getAudioTracks().forEach(t => t.enabled = !t.enabled);
+    audioEnabled = !audioEnabled;
+  }
+
+  function toggleVideo() {
+    localStream?.getVideoTracks().forEach(t => t.enabled = !t.enabled);
+    videoEnabled = !videoEnabled;
+  }
+
+  function sendMessage() {
+    if (!messageInput.trim()) return;
+    chatSocket?.emit('send-message', { roomId: params.id, content: messageInput });
+    messageInput = '';
+  }
+
+  async function leaveRoom() {
+    try { await api.leaveRoom(params.id); } catch {}
+    push('/lobby');
+  }
+</script>
+
+<div class="room">
+  <div class="video-area">
+    <div class="video-grid">
+      <div class="video-tile local">
+        {#if localStream}
+          <video autoplay muted playsinline use:setStream={localStream}></video>
+        {/if}
+        <span class="label">{auth.user?.nickname} (나)</span>
+      </div>
+      {#each [...remoteStreams.entries()] as [peerId, stream]}
+        <div class="video-tile">
+          <video autoplay playsinline use:setStream={stream}></video>
+          <span class="label">Peer</span>
+        </div>
+      {/each}
+    </div>
+    <div class="controls">
+      <button class:off={!audioEnabled} onclick={toggleAudio}>{audioEnabled ? 'Mic ON' : 'Mic OFF'}</button>
+      <button class:off={!videoEnabled} onclick={toggleVideo}>{videoEnabled ? 'Cam ON' : 'Cam OFF'}</button>
+      <button class="leave" onclick={leaveRoom}>나가기</button>
+    </div>
+  </div>
+
+  <div class="chat-area">
+    <h3>채팅</h3>
+    <div class="messages">
+      {#each messages as msg}
+        <div class="message"><span class="author">{msg.nickname}</span><span>{msg.content}</span></div>
+      {/each}
+    </div>
+    <form onsubmit={(e) => { e.preventDefault(); sendMessage(); }}>
+      <input bind:value={messageInput} placeholder="메시지 입력..." />
+      <button type="submit">전송</button>
+    </form>
+  </div>
+</div>
+
+<style>
+  .room { display: grid; grid-template-columns: 1fr 300px; gap: 1rem; height: calc(100vh - 120px); }
+  .video-area { display: flex; flex-direction: column; }
+  .video-grid { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.5rem; }
+  .video-tile { position: relative; background: #1a1a2e; border-radius: 8px; overflow: hidden; aspect-ratio: 16/9; }
+  .video-tile video { width: 100%; height: 100%; object-fit: cover; }
+  .video-tile.local video { transform: scaleX(-1); }
+  .video-tile .label { position: absolute; bottom: 8px; left: 8px; background: rgba(0,0,0,0.6); padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.8rem; }
+  .controls { display: flex; gap: 0.5rem; justify-content: center; padding: 1rem 0; }
+  .controls button { padding: 0.5rem 1rem; border-radius: 6px; border: 1px solid #444; background: #1a1a2e; color: #e0e0e0; cursor: pointer; }
+  .controls button.off { background: #ef4444; border-color: #ef4444; color: white; }
+  .controls button.leave { background: #dc2626; border-color: #dc2626; color: white; }
+  .chat-area { display: flex; flex-direction: column; background: #1a1a2e; border-radius: 8px; border: 1px solid #333; overflow: hidden; }
+  .chat-area h3 { padding: 0.75rem 1rem; margin: 0; border-bottom: 1px solid #333; color: #7c3aed; }
+  .messages { flex: 1; overflow-y: auto; padding: 0.5rem; display: flex; flex-direction: column; gap: 0.3rem; }
+  .message .author { color: #7c3aed; font-size: 0.85rem; margin-right: 0.5rem; }
+  .chat-area form { display: flex; border-top: 1px solid #333; }
+  .chat-area form input { flex: 1; padding: 0.6rem; background: #0f0f23; border: none; color: #e0e0e0; }
+  .chat-area form input:focus { outline: none; }
+  .chat-area form button { background: #7c3aed; color: white; border: none; padding: 0.6rem 1rem; cursor: pointer; }
+</style>

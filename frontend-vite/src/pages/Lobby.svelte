@@ -1,0 +1,98 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { push } from 'svelte-spa-router';
+  import { getAuth } from '../lib/stores/auth.svelte';
+  import { api } from '../lib/api/client';
+
+  const auth = getAuth();
+  let rooms = $state<any[]>([]);
+  let matching = $state(false);
+  let error = $state('');
+  let inviteLink = $state('');
+
+  onMount(() => {
+    if (!auth.isLoggedIn) { push('/login'); return; }
+    loadRooms();
+  });
+
+  async function loadRooms() {
+    try { rooms = await api.getActiveRooms(); } catch {}
+  }
+
+  async function startRandomMatch() {
+    matching = true;
+    try {
+      const res = await api.matchRandom();
+      if (res.status === 'matched') push(`/room/${res.roomId}`);
+    } catch (err: any) { error = err.message; }
+    finally { matching = false; }
+  }
+
+  async function createMultiRoom() {
+    try {
+      const room = await api.createRoom({ type: 'MULTI', maxMembers: 4 });
+      push(`/room/${room.id}`);
+    } catch (err: any) { error = err.message; }
+  }
+
+  async function createInvite() {
+    try {
+      const invite = await api.createInvite();
+      inviteLink = `${window.location.origin}/#/invite/${invite.code}`;
+    } catch (err: any) { error = err.message; }
+  }
+</script>
+
+<div class="lobby">
+  <h2>로비</h2>
+  <div class="actions">
+    <button class="btn primary" onclick={startRandomMatch} disabled={matching}>
+      {matching ? '매칭 중...' : '1:1 랜덤 매칭'}
+    </button>
+    <button class="btn secondary" onclick={createMultiRoom}>방 만들기 (최대 4명)</button>
+    <button class="btn secondary" onclick={createInvite}>초대 링크 생성</button>
+  </div>
+
+  {#if inviteLink}
+    <div class="invite-box"><p>초대 링크 (1시간 유효):</p><code>{inviteLink}</code></div>
+  {/if}
+  {#if error}<p class="error">{error}</p>{/if}
+
+  <h3>활성 방 목록</h3>
+  {#if rooms.length === 0}
+    <p class="empty">현재 활성 방이 없습니다</p>
+  {:else}
+    <div class="room-list">
+      {#each rooms as room}
+        <div class="room-card">
+          <div class="room-info">
+            <span class="room-type">{room.type === 'RANDOM_1V1' ? '1:1' : '다인원'}</span>
+            <span>{room.members.length}/{room.maxMembers}명</span>
+          </div>
+          <button onclick={() => push(`/room/${room.id}`)} disabled={room.members.length >= room.maxMembers}>참여</button>
+        </div>
+      {/each}
+    </div>
+  {/if}
+</div>
+
+<style>
+  .lobby { max-width: 600px; margin: 0 auto; }
+  h2 { color: #7c3aed; }
+  h3 { color: #aaa; margin-top: 2rem; }
+  .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+  .btn { padding: 0.6rem 1.2rem; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; }
+  .btn.primary { background: #7c3aed; color: white; }
+  .btn.secondary { background: #1a1a2e; color: #e0e0e0; border: 1px solid #444; }
+  .btn:disabled { opacity: 0.6; }
+  .invite-box { background: #1a1a2e; border: 1px solid #444; border-radius: 6px; padding: 1rem; margin-top: 1rem; }
+  .invite-box p { margin: 0 0 0.5rem; color: #aaa; font-size: 0.9rem; }
+  .invite-box code { color: #7c3aed; word-break: break-all; }
+  .error { color: #ef4444; }
+  .empty { color: #666; }
+  .room-list { display: flex; flex-direction: column; gap: 0.5rem; }
+  .room-card { display: flex; justify-content: space-between; align-items: center; background: #1a1a2e; border: 1px solid #333; border-radius: 6px; padding: 0.75rem 1rem; }
+  .room-info { display: flex; gap: 1rem; align-items: center; }
+  .room-type { background: #7c3aed33; color: #7c3aed; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.85rem; }
+  .room-card button { background: #333; color: #e0e0e0; border: 1px solid #555; padding: 0.4rem 0.8rem; border-radius: 4px; cursor: pointer; }
+</style>
