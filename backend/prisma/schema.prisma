@@ -1,0 +1,134 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum RoomType {
+  RANDOM_1V1
+  MULTI
+}
+
+enum RoomStatus {
+  WAITING
+  ACTIVE
+  CLOSED
+}
+
+enum MessageType {
+  TEXT
+  SYSTEM
+}
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String
+  nickname     String
+  role         Role       @default(USER)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  sessions     Session[]
+  messages     Message[]
+  activities   Activity[]
+  invites      Invite[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String?
+  nickname  String
+  isGuest   Boolean  @default(false)
+  token     String   @unique
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@map("sessions")
+}
+
+model Room {
+  id         String     @id @default(uuid())
+  type       RoomType
+  maxMembers Int        @default(2)
+  status     RoomStatus @default(WAITING)
+  createdAt  DateTime   @default(now())
+  closedAt   DateTime?
+  members    RoomMember[]
+  messages   Message[]
+
+  @@index([status])
+  @@map("rooms")
+}
+
+model RoomMember {
+  id        String    @id @default(uuid())
+  roomId    String
+  sessionId String
+  nickname  String
+  joinedAt  DateTime  @default(now())
+  leftAt    DateTime?
+  room      Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+  @@index([sessionId])
+  @@map("room_members")
+}
+
+model Message {
+  id        String      @id @default(uuid())
+  roomId    String
+  userId    String?
+  nickname  String
+  content   String      @db.Text
+  type      MessageType @default(TEXT)
+  createdAt DateTime    @default(now())
+  room      Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([roomId])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("messages")
+}
+
+model Invite {
+  id        String    @id @default(uuid())
+  code      String    @unique
+  createdBy String
+  roomId    String?
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  creator   User      @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+
+  @@index([code])
+  @@index([expiresAt])
+  @@map("invites")
+}
+
+model Activity {
+  id        String   @id @default(uuid())
+  userId    String
+  action    String
+  metadata  Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("activities")
+}
