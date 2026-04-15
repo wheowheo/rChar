@@ -52,6 +52,52 @@ services:
     networks:
       - rchar-network
 
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: rchar-backend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - ./backend/.env
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - rchar-network
+
+  frontend-sveltekit:
+    build:
+      context: ./frontend-sveltekit
+      dockerfile: Dockerfile
+    container_name: rchar-frontend-sveltekit
+    restart: unless-stopped
+    ports:
+      - "4173:3000"
+    environment:
+      - ORIGIN=http://localhost:4173
+    depends_on:
+      - backend
+    networks:
+      - rchar-network
+
+  frontend-vite:
+    build:
+      context: ./frontend-vite
+      dockerfile: Dockerfile
+    container_name: rchar-frontend-vite
+    restart: unless-stopped
+    ports:
+      - "4174:80"
+    depends_on:
+      - backend
+    networks:
+      - rchar-network
+
 volumes:
   mariadb_data:
   redis_data:

@@ -24,6 +24,8 @@
   let audioCtx: AudioContext | null = null;
   let analyser: AnalyserNode | null = null;
   let source: MediaStreamAudioSourceNode | null = null;
+  let freqData: Uint8Array | null = null;
+  let timeData: Uint8Array | null = null;
 
   $effect(() => {
     if (stream && canvas) {
@@ -43,6 +45,9 @@
     source = audioCtx.createMediaStreamSource(mediaStream);
     source.connect(analyser);
 
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+    timeData = new Uint8Array(analyser.frequencyBinCount * 2);
+
     draw();
   }
 
@@ -53,6 +58,8 @@
     audioCtx = null;
     analyser = null;
     source = null;
+    freqData = null;
+    timeData = null;
   }
 
   function draw() {
@@ -64,7 +71,7 @@
     const render = () => {
       animationId = requestAnimationFrame(render);
 
-      ctx.fillStyle = '#0f0f23';
+      ctx.fillStyle = '#1b1a1f';
       ctx.fillRect(0, 0, width, height);
 
       if (mode === 'waveform') drawWaveform(ctx, bufferLength);
@@ -76,9 +83,10 @@
   }
 
   function drawWaveform(ctx: CanvasRenderingContext2D, bufferLength: number) {
-    const dataArray = new Uint8Array(bufferLength * 2);
+    if (!timeData) return;
     analyser!.fftSize = bufferLength * 2;
-    analyser!.getByteTimeDomainData(dataArray);
+    analyser!.getByteTimeDomainData(timeData);
+    const dataArray = timeData;
 
     ctx.lineWidth = 2;
     ctx.strokeStyle = color;
@@ -102,8 +110,9 @@
   }
 
   function drawBars(ctx: CanvasRenderingContext2D, bufferLength: number) {
-    const dataArray = new Uint8Array(bufferLength);
-    analyser!.getByteFrequencyData(dataArray);
+    if (!freqData) return;
+    analyser!.getByteFrequencyData(freqData);
+    const dataArray = freqData;
 
     const barWidth = (width / bufferLength) * 2.5;
     let x = 0;
@@ -126,8 +135,9 @@
   }
 
   function drawCircular(ctx: CanvasRenderingContext2D, bufferLength: number) {
-    const dataArray = new Uint8Array(bufferLength);
-    analyser!.getByteFrequencyData(dataArray);
+    if (!freqData) return;
+    analyser!.getByteFrequencyData(freqData);
+    const dataArray = freqData;
 
     const cx = width / 2;
     const cy = height / 2;
@@ -190,12 +200,12 @@
     display: inline-block;
     border-radius: 8px;
     overflow: hidden;
-    border: 1px solid #333;
+    border: 1px solid var(--teams-border-subtle, #2d2c31);
   }
 
   canvas {
     display: block;
-    background: #0f0f23;
+    background: #1b1a1f;
   }
 
   .vis-label {

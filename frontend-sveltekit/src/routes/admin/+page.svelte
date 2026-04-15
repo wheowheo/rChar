@@ -10,6 +10,7 @@
   let search = $state('');
 
   onMount(async () => {
+    auth.init();
     if (!auth.isAdmin) { goto('/lobby'); return; }
     await loadData();
   });

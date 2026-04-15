@@ -12,6 +12,7 @@
   let inviteLink = $state('');
 
   onMount(() => {
+    auth.init();
     if (!auth.isLoggedIn) { goto('/login'); return; }
     loadRooms();
   });
@@ -61,8 +62,10 @@
 
   async function createInvite() {
     try {
-      const invite = await api.createInvite();
+      const room = await api.createRoom({ type: 'MULTI', maxMembers: 4 });
+      const invite = await api.createInvite(room.id);
       inviteLink = `${window.location.origin}/invite/${invite.code}`;
+      goto(`/room/${room.id}`);
     } catch (err: any) {
       error = err.message;
     }

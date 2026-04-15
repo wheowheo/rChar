@@ -2,14 +2,14 @@ import {
   Injectable,
   UnauthorizedException,
   ConflictException,
-  BadRequestException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
+import { InviteService } from '../invite/invite.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
 import { GuestDto } from './dto/guest.dto';
@@ -22,6 +22,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly redis: RedisService,
+    private readonly inviteService: InviteService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -101,23 +102,9 @@ export class AuthService {
   }
 
   async guest(dto: GuestDto) {
-    const invite = await this.prisma.invite.findUnique({
-      where: { code: dto.inviteCode },
-    });
+    const { roomId } = await this.inviteService.use(dto.inviteCode);
 
-    if (!invite) {
-      throw new BadRequestException('유효하지 않은 초대 코드입니다');
-    }
-
-    if (invite.expiresAt < new Date()) {
-      throw new BadRequestException('만료된 초대 코드입니다');
-    }
-
-    if (invite.usedAt) {
-      throw new BadRequestException('이미 사용된 초대 코드입니다');
-    }
-
-    const guestId = uuidv4();
+    const guestId = randomUUID();
 
     const tokens = await this.generateTokens({
       sub: guestId,
@@ -128,17 +115,13 @@ export class AuthService {
 
     await this.createSession(null, dto.nickname, true, tokens.accessToken);
 
-    await this.prisma.invite.update({
-      where: { id: invite.id },
-      data: { usedAt: new Date() },
-    });
-
     return {
       user: {
         id: guestId,
         nickname: dto.nickname,
         isGuest: true,
       },
+      roomId,
       ...tokens,
     };
   }

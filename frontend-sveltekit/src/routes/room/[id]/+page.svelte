@@ -9,24 +9,27 @@
   import AudioVisualizer from '$lib/components/AudioVisualizer.svelte';
 
   const auth = getAuth();
-  const roomId = page.params.id;
+  const roomId = page.params.id!;
   const isVoiceMode = page.url.searchParams.get('mode') === 'voice';
 
   type VisualizerMode = 'waveform' | 'bars' | 'circular';
 
   let localStream = $state<MediaStream | null>(null);
   let remoteStreams = $state<Map<string, MediaStream>>(new Map());
-  let peerConnections = $state<Map<string, RTCPeerConnection>>(new Map());
+  let peerConnections = new Map<string, RTCPeerConnection>();
   let messages = $state<any[]>([]);
   let messageInput = $state('');
   let audioEnabled = $state(true);
   let videoEnabled = $state(!isVoiceMode);
+  let screenSharing = $state(false);
+  let screenStream = $state<MediaStream | null>(null);
   let visualizerMode = $state<VisualizerMode>('bars');
   let signalingSocket: Socket | null = null;
   let chatSocket: Socket | null = null;
   let localVideoEl: HTMLVideoElement;
 
   onMount(async () => {
+    auth.init();
     if (!auth.isLoggedIn) { goto('/login'); return; }
 
     const token = localStorage.getItem('accessToken')!;
@@ -80,8 +83,10 @@
     signalingSocket.on('peer-left', (data: any) => {
       const pc = peerConnections.get(data.peerId);
       if (pc) { pc.close(); peerConnections.delete(data.peerId); }
-      remoteStreams.delete(data.peerId);
-      remoteStreams = new Map(remoteStreams);
+      if (remoteStreams.has(data.peerId)) {
+        remoteStreams.delete(data.peerId);
+        remoteStreams = new Map(remoteStreams);
+      }
     });
 
     signalingSocket.on('media-toggle', (data: any) => {
@@ -103,6 +108,7 @@
   });
 
   onDestroy(() => {
+    screenStream?.getTracks().forEach((t) => t.stop());
     localStream?.getTracks().forEach((t) => t.stop());
     peerConnections.forEach((pc) => pc.close());
     signalingSocket?.disconnect();
@@ -151,6 +157,48 @@
     }
   }
 
+  async function toggleScreenShare() {
+    if (screenSharing) {
+      stopScreenShare();
+      return;
+    }
+
+    try {
+      screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      const screenTrack = screenStream.getVideoTracks()[0];
+
+      peerConnections.forEach((pc) => {
+        const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
+        if (sender) sender.replaceTrack(screenTrack);
+      });
+
+      screenSharing = true;
+      signalingSocket?.emit('media-toggle', { roomId, screenShare: true });
+
+      screenTrack.onended = () => stopScreenShare();
+    } catch {
+      // 사용자가 화면 선택을 취소한 경우
+    }
+  }
+
+  function stopScreenShare() {
+    if (!screenStream) return;
+
+    screenStream.getTracks().forEach((t) => t.stop());
+    screenStream = null;
+
+    const cameraTrack = localStream?.getVideoTracks()[0];
+    if (cameraTrack) {
+      peerConnections.forEach((pc) => {
+        const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
+        if (sender) sender.replaceTrack(cameraTrack);
+      });
+    }
+
+    screenSharing = false;
+    signalingSocket?.emit('media-toggle', { roomId, screenShare: false });
+  }
+
   function sendMessage() {
     if (!messageInput.trim()) return;
     chatSocket?.emit('send-message', { roomId, content: messageInput });
@@ -196,8 +244,10 @@
       </div>
     {:else}
       <div class="video-grid">
-        <div class="video-tile local">
-          {#if localStream}
+        <div class="video-tile" class:local={!screenSharing}>
+          {#if screenSharing && screenStream}
+            <video autoplay muted playsinline use:setStream={screenStream}></video>
+          {:else if localStream}
             <video
               bind:this={localVideoEl}
               autoplay
@@ -206,7 +256,7 @@
               use:setStream={localStream}
             ></video>
           {/if}
-          <span class="label">{auth.user?.nickname} (나)</span>
+          <span class="label">{auth.user?.nickname} {screenSharing ? '(화면 공유 중)' : '(나)'}</span>
         </div>
 
         {#each [...remoteStreams.entries()] as [peerId, stream]}
@@ -225,6 +275,9 @@
       {#if !isVoiceMode}
         <button class:off={!videoEnabled} onclick={toggleVideo}>
           {videoEnabled ? 'Cam ON' : 'Cam OFF'}
+        </button>
+        <button class:sharing={screenSharing} onclick={toggleScreenShare}>
+          {screenSharing ? '공유 중지' : '화면 공유'}
         </button>
       {/if}
       <button class="leave" onclick={leaveRoom}>나가기</button>
@@ -272,6 +325,7 @@
   .controls button { padding: 0.5rem 1rem; border-radius: 6px; border: 1px solid #444; background: #1a1a2e; color: #e0e0e0; cursor: pointer; }
   .controls button:hover { background: #2a2a3e; }
   .controls button.off { background: #ef4444; border-color: #ef4444; color: white; }
+  .controls button.sharing { background: #7c3aed; border-color: #7c3aed; color: white; }
   .controls button.leave { background: #dc2626; border-color: #dc2626; color: white; }
 
   .chat-area { display: flex; flex-direction: column; background: #1a1a2e; border-radius: 8px; border: 1px solid #333; overflow: hidden; }

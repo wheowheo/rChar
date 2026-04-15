@@ -107,14 +107,15 @@ model Message {
 }
 
 model Invite {
-  id        String    @id @default(uuid())
-  code      String    @unique
+  id        String   @id @default(uuid())
+  code      String   @unique
   createdBy String
   roomId    String?
+  maxUses   Int      @default(10)
+  useCount  Int      @default(0)
   expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
-  creator   User      @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  creator   User     @relation(fields: [createdBy], references: [id], onDelete: Cascade)
 
   @@index([code])
   @@index([expiresAt])

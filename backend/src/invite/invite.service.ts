@@ -42,13 +42,28 @@ export class InviteService {
       throw new BadRequestException('만료된 초대 코드입니다');
     }
 
-    if (invite.usedAt) {
-      throw new BadRequestException('이미 사용된 초대 코드입니다');
+    if (invite.useCount >= invite.maxUses) {
+      throw new BadRequestException('초대 코드 사용 횟수를 초과했습니다');
     }
 
     return {
       valid: true,
       roomId: invite.roomId,
     };
+  }
+
+  async use(code: string) {
+    const { roomId } = await this.verify(code);
+
+    await this.prisma.$executeRawUnsafe(
+      `UPDATE invites SET useCount = useCount + 1 WHERE code = ? AND useCount < maxUses`,
+      code,
+    ).then((count) => {
+      if (count === 0) {
+        throw new BadRequestException('초대 코드 사용 횟수를 초과했습니다');
+      }
+    });
+
+    return { roomId };
   }
 }

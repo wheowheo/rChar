@@ -4,15 +4,57 @@
   box-sizing: border-box;
 }
 
+:root {
+  /* Teams Dark Theme */
+  --teams-bg: #1b1a1f;
+  --teams-surface: #292828;
+  --teams-surface-hover: #3d3c41;
+  --teams-surface-raised: #333238;
+  --teams-border: #3d3c41;
+  --teams-border-subtle: #2d2c31;
+  --teams-brand: #6264a7;
+  --teams-brand-hover: #7b7dc4;
+  --teams-brand-active: #4f52a3;
+  --teams-brand-bg: rgba(98, 100, 167, 0.15);
+  --teams-text: #e8e6e3;
+  --teams-text-secondary: #adadad;
+  --teams-text-disabled: #717070;
+  --teams-danger: #c4314b;
+  --teams-danger-hover: #d74553;
+  --teams-success: #7fba7a;
+  --teams-warning: #f2c661;
+  --teams-sidebar: #1b1a1f;
+  --teams-header: #292828;
+  --teams-radius: 4px;
+  --teams-radius-lg: 8px;
+}
+
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background: #0f0f23;
-  color: #e0e0e0;
+  font-family: 'Segoe UI', 'Segoe UI Variable', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--teams-bg);
+  color: var(--teams-text);
   min-height: 100vh;
+  font-size: 14px;
+  line-height: 1.4286;
+  -webkit-font-smoothing: antialiased;
 }
 
 #app {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--teams-border);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--teams-text-disabled);
 }

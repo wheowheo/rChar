@@ -10,7 +10,15 @@ interface User {
 
 let user = $state<User | null>(null);
 let isLoggedIn = $state(false);
-let isAdmin = $state(false);
+const isAdmin = $derived(user?.role === 'ADMIN');
+
+function saveSession(res: { accessToken: string; refreshToken: string; user: User }) {
+  localStorage.setItem('accessToken', res.accessToken);
+  localStorage.setItem('refreshToken', res.refreshToken);
+  localStorage.setItem('user', JSON.stringify(res.user));
+  user = res.user;
+  isLoggedIn = true;
+}
 
 export function getAuth() {
   function init() {
@@ -20,38 +28,23 @@ export function getAuth() {
     if (token && stored) {
       user = JSON.parse(stored);
       isLoggedIn = true;
-      isAdmin = user?.role === 'ADMIN';
     }
   }
 
   async function login(email: string, password: string) {
     const res = await api.login({ email, password });
-    localStorage.setItem('accessToken', res.accessToken);
-    localStorage.setItem('refreshToken', res.refreshToken);
-    localStorage.setItem('user', JSON.stringify(res.user));
-    user = res.user;
-    isLoggedIn = true;
-    isAdmin = res.user.role === 'ADMIN';
+    saveSession(res);
   }
 
   async function register(email: string, password: string, nickname: string) {
     const res = await api.register({ email, password, nickname });
-    localStorage.setItem('accessToken', res.accessToken);
-    localStorage.setItem('refreshToken', res.refreshToken);
-    localStorage.setItem('user', JSON.stringify(res.user));
-    user = res.user;
-    isLoggedIn = true;
-    isAdmin = res.user.role === 'ADMIN';
+    saveSession(res);
   }
 
   async function guestLogin(nickname: string, inviteCode: string) {
     const res = await api.guest({ nickname, inviteCode });
-    localStorage.setItem('accessToken', res.accessToken);
-    localStorage.setItem('refreshToken', res.refreshToken);
-    localStorage.setItem('user', JSON.stringify(res.user));
-    user = res.user;
-    isLoggedIn = true;
-    isAdmin = false;
+    saveSession(res);
+    return { roomId: res.roomId as string | null };
   }
 
   function logout() {
@@ -60,7 +53,6 @@ export function getAuth() {
     localStorage.removeItem('user');
     user = null;
     isLoggedIn = false;
-    isAdmin = false;
   }
 
   return {
